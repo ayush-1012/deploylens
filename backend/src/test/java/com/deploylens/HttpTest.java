@@ -32,4 +32,11 @@ class HttpTest {
     void environmentIsNotExposed() throws Exception {
         assertThat(get("/actuator/env").statusCode()).isEqualTo(404);
     }
+
+    @Test
+    void versionDefaultsToDev() throws Exception {
+        var response = get("/api/version");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).isEqualTo("{\"name\":\"deploylens\",\"version\":\"dev\"}");
+    }
 }
