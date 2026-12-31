@@ -1,5 +1,28 @@
 services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: deploylens
+      POSTGRES_USER: deploylens
+      POSTGRES_PASSWORD: deploylens # local development only
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "deploylens"]
+      interval: 2s
+      retries: 30
+
   app:
     build: ./backend
     ports:
       - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/deploylens
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
