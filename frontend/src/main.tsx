@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, type User } from './api';
-import { Auth, Documents, Investigate, Search, Settings, Timeline } from './pages';
+import { Auth, Documents, EmailLink, Investigate, Search, Settings, Timeline } from './pages';
 import './styles.css';
 
 const PAGES = { timeline: 'Timeline', investigate: 'Investigate', search: 'Search', documents: 'Documents', settings: 'Settings' };
@@ -10,7 +10,7 @@ type Page = keyof typeof PAGES;
 function useRoute() {
   const read = () => {
     const [page, param] = location.hash.replace(/^#\/?/, '').split('/');
-    return { page: (page in PAGES ? page : 'timeline') as Page, param };
+    return { page: (page in PAGES ? page : 'timeline') as Page, param, raw: page };
   };
   const [route, setRoute] = useState(read);
   useEffect(() => {
@@ -21,13 +21,22 @@ function useRoute() {
   return route;
 }
 
+function Unverified() {
+  const [note, setNote] = useState('Verify your email address using the link we sent you.');
+  const resend = () => api('/api/auth/resend', 'POST').then(() => setNote('Sent again.'), (e: Error) => setNote(e.message));
+  return <p className="problem" role="status">{note} <button className="link" onClick={resend}>Send again</button></p>;
+}
+
 function App() {
   const [user, setUser] = useState<User | null>();
-  const { page, param } = useRoute();
+  const { page, param, raw } = useRoute();
   useEffect(() => { api<User>('/api/me').then(setUser, () => setUser(null)); }, []);
   useEffect(() => { document.title = user ? `${PAGES[page]} · DeployLens` : 'DeployLens'; }, [page, user]);
 
   if (user === undefined) return <p className="muted center" role="status">Loading…</p>;
+  if (['forgot', 'reset', 'verify', 'invite'].includes(raw)) {
+    return <EmailLink key={raw} page={raw} token={param} onSignedIn={setUser} />;
+  }
   if (user === null) return <Auth onSignedIn={setUser} />;
 
   // Logging out discards the CSRF cookie; this request fetches a new one for the next sign-in.
@@ -46,6 +55,7 @@ function App() {
         <button className="quiet" onClick={signOut}>Sign out</button>
       </header>
       <main id="main" tabIndex={-1}>
+        {!user.emailVerified && <Unverified />}
         {page === 'timeline' && <Timeline />}
         {page === 'investigate' && <Investigate key={param} incidentId={param} />}
         {page === 'search' && <Search />}

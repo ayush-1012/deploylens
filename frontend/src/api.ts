@@ -1,4 +1,8 @@
-export type User = { email: string; organisation: string; role: 'OWNER' | 'MEMBER' };
+export type User = { email: string; organisation: string; role: 'OWNER' | 'MEMBER'; userId: string; emailVerified: boolean };
+export type TeamList = {
+  members: { userId: string; email: string; role: string }[];
+  invites: { id: string; email: string; role: string }[];
+};
 export type Kind = 'incident' | 'deployment' | 'pull_request' | 'commit' | 'workflow_run';
 export type TimelineRecord = {
   id: string; kind: Kind; service: string; environment: string | null; status: string | null;
@@ -35,7 +39,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
     try { detail = JSON.parse(text).detail ?? detail; } catch { /* not JSON */ }
-    if (response.status === 401 && path !== '/api/me' && path !== '/api/auth/login') location.reload();
+    if (response.status === 401 && path !== '/api/me' && !path.startsWith('/api/auth/')) location.reload();
     throw new ApiError(response.status, detail);
   }
   return (text ? JSON.parse(text) : undefined) as T;

@@ -6,7 +6,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.UUID;
 
 /** The signed-in user, stored in the server-side session. */
-public record CurrentUser(UUID userId, UUID orgId, String email, String organisation, String role)
+public record CurrentUser(UUID userId, UUID orgId, String email, String organisation, String role,
+                          boolean emailVerified)
         implements Serializable, java.security.Principal {
 
     @Serial

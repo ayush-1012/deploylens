@@ -31,7 +31,8 @@ class SecurityConfig {
     SecurityFilterChain api(HttpSecurity http, SecurityContextRepository contexts) {
         return http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/signup", "/api/auth/login", "/api/version").permitAll()
+                        .requestMatchers("/api/auth/signup", "/api/auth/login", "/api/auth/forgot", "/api/auth/reset",
+                                "/api/auth/verify", "/api/auth/invite", "/api/version").permitAll()
                         // Authenticated by signature or API key inside the handler, not by session.
                         .requestMatchers("/api/webhooks/**", "/api/v1/**").permitAll()
                         .requestMatchers("/api/**").authenticated()

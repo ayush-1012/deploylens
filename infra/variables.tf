@@ -52,3 +52,20 @@ variable "signup_enabled" {
   default     = false
   description = "Open sign-up lets anyone spend your Bedrock budget. Turn on to create your account, then off."
 }
+variable "domain_name" {
+  type        = string
+  description = "Public host name, matching the certificate. Used in emailed links."
+}
+variable "route53_zone_id" {
+  type        = string
+  default     = ""
+  description = "If set, a DNS record for domain_name is created in this zone."
+}
+variable "mail_from" {
+  type        = string
+  description = "Sender address, verified in Amazon SES."
+}
+variable "smtp_secret_arn" {
+  type        = string
+  description = "Secrets Manager secret with the SES SMTP credentials, keys username and password."
+}

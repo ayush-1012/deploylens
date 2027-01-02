@@ -6,6 +6,15 @@ permissions:
   contents: read
 
 jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          tf() { docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.17.3 "$@"; }
+          tf fmt -check
+          tf init -backend=false -input=false
+          tf validate
   build:
     runs-on: ubuntu-latest
     steps:

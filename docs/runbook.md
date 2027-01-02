@@ -25,3 +25,15 @@ Metrics are on the management port (9464), which is never public: `/actuator/met
 A job failed five times. Find why: search the worker's logs for `Job failed`. After fixing the cause, move the
 messages back: SQS console, `deploylens-jobs-dlq`, **Start DLQ redrive**. Handlers are safe to run twice.
 Work whose message was never sent is re-queued automatically, at most three times.
+
+## Backups and restore
+
+| Data | Protection | Restore |
+|---|---|---|
+| Database | RDS automated backups, 7 days, point in time | RDS console, **Restore to point in time** (creates a new instance); point `DB_URL` at it |
+| Documents | S3 versioning, old versions kept 30 days | Restore the previous version in the console |
+
+Deleting an organisation removes its files at once; the old versions expire after 30 days, and database backups after 7.
+
+Drill the database procedure locally with `scripts/restore-drill.sh`. Do the same on RDS after the first deploy and
+then quarterly: restore, connect, compare row counts, delete the restored instance.

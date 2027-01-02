@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { api, type ApiKey, type Doc, type Hit, type Investigation, type Kind, type Repositories, type TimelineRecord, type User } from './api';
+import { api, type ApiKey, type Doc, type Hit, type Investigation, type Kind, type Repositories, type TeamList, type TimelineRecord, type User } from './api';
 import { Problem, Source, State, label, useData, when } from './ui';
 
 /** Runs a form submission with a busy flag and an error message. */
@@ -37,6 +37,7 @@ export function Auth({ onSignedIn }: { onSignedIn: (user: User) => void }) {
         </label>
         <Problem message={error} />
         <button disabled={busy}>{creating ? 'Create account' : 'Sign in'}</button>
+        {!creating && <a href="#/forgot">Forgot your password?</a>}
         <button type="button" className="quiet" onClick={() => setCreating(!creating)}>
           {creating ? 'I already have an account' : 'Create an account'}
         </button>
@@ -261,6 +262,8 @@ export function Settings({ user, onDeleted }: { user: User; onDeleted: () => voi
   return (
     <>
       <h1>Settings</h1>
+      <Team user={user} />
+
       <section>
         <h2>GitHub repositories</h2>
         <State data={repos.data?.repositories} error={repos.error} empty={<p>No repository connected.</p>}>
@@ -327,5 +330,89 @@ export function Settings({ user, onDeleted }: { user: User; onDeleted: () => voi
         </section>
       )}
     </>
+  );
+}
+
+/** The pages behind emailed links, and asking for one. They work signed in or out. */
+export function EmailLink({ page, token, onSignedIn }: { page: string; token: string; onSignedIn: (user: User) => void }) {
+  const [done, setDone] = useState('');
+  const { busy, error, onSubmit } = useSubmit(async (form) => {
+    if (page === 'forgot') {
+      await api('/api/auth/forgot', 'POST', { email: form.get('email') });
+      setDone('If that address has an account, a reset link is on its way.');
+    } else if (page === 'reset') {
+      await api('/api/auth/reset', 'POST', { token, password: form.get('password') });
+      setDone('Password changed. You can sign in now.');
+    } else if (page === 'verify') {
+      await api('/api/auth/verify', 'POST', { token });
+      setDone('Email verified.');
+    } else {
+      onSignedIn(await api<User>('/api/auth/invite', 'POST', { token, password: form.get('password') }));
+      location.hash = '#/timeline';
+    }
+  });
+  const title = { forgot: 'Reset your password', reset: 'Choose a new password', verify: 'Verify your email', invite: 'Join your team' }[page];
+  return (
+    <main className="auth">
+      <h1>DeployLens</h1>
+      <form className="card stack" onSubmit={onSubmit}>
+        <h2>{title}</h2>
+        {done ? <p role="status">{done}</p> : <>
+          {page === 'forgot' && <label>Email<input name="email" type="email" required autoComplete="email" /></label>}
+          {(page === 'reset' || page === 'invite') && (
+            <label>Password (10 characters or more)
+              <input name="password" type="password" required minLength={10} maxLength={72} autoComplete="new-password" />
+            </label>
+          )}
+          <Problem message={error} />
+          <button disabled={busy}>{page === 'forgot' ? 'Send link' : page === 'verify' ? 'Verify' : 'Continue'}</button>
+        </>}
+        <a href="#/timeline">Back</a>
+      </form>
+    </main>
+  );
+}
+
+function Team({ user }: { user: User }) {
+  const owner = user.role === 'OWNER';
+  const team = useData(() => api<TeamList>('/api/team'));
+  const [failure, setFailure] = useState('');
+  const act = (work: Promise<unknown>) =>
+    work.then(() => { setFailure(''); team.reload(); }, (e: Error) => setFailure(e.message));
+  const invite = useSubmit(async (form, element) => {
+    await api('/api/team/invites', 'POST', { email: form.get('email'), role: form.get('role') });
+    element.reset();
+    team.reload();
+  });
+  return (
+    <section>
+      <h2>Team</h2>
+      <Problem message={failure || team.error} />
+      <ul className="list">
+        {team.data?.members.map((m) => (
+          <li key={m.userId}><span>{m.email}</span><span className="status">{m.role.toLowerCase()}</span>
+            {owner && m.userId !== user.userId && (<>
+              <button className="quiet" onClick={() => act(api(`/api/team/members/${m.userId}`, 'PUT', { role: m.role === 'OWNER' ? 'MEMBER' : 'OWNER' }))}>
+                Make {m.role === 'OWNER' ? 'member' : 'owner'}
+              </button>
+              <button className="danger" onClick={() => confirm(`Remove ${m.email}?`) && act(api(`/api/team/members/${m.userId}`, 'DELETE'))}>Remove</button>
+            </>)}
+          </li>
+        ))}
+        {team.data?.invites.map((i) => (
+          <li key={i.id}><span>{i.email}</span><span className="status">invited</span>
+            <button className="danger" onClick={() => act(api(`/api/team/invites/${i.id}`, 'DELETE'))}>Withdraw</button>
+          </li>
+        ))}
+      </ul>
+      {owner && (
+        <form className="row" onSubmit={invite.onSubmit}>
+          <input name="email" type="email" required aria-label="Email to invite" placeholder="colleague@company.com" />
+          <select name="role" aria-label="Role"><option value="MEMBER">member</option><option value="OWNER">owner</option></select>
+          <button disabled={invite.busy}>Invite</button>
+        </form>
+      )}
+      <Problem message={invite.error} />
+    </section>
   );
 }

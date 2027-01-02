@@ -9,6 +9,8 @@ Needs Docker only.
 docker compose up --build
 ```
 
+Account emails (verification, reset, invitations) appear at http://localhost:8025.
+
 Open http://localhost:8080, create an organisation, create an API key in **Settings**, and post events with the `curl` command shown there. Upload a runbook in **Documents**, then open an incident from the **Timeline** and investigate it.
 
 Locally, SQS and S3 are stand-ins, and the model is a deterministic substitute: it finds and lists related evidence but does not reason about it. Nothing needs an AWS account.
@@ -44,7 +46,7 @@ Then set `GITHUB_APP_SLUG`, `GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY`, `GITHUB_CLIEN
 
 Not yet applied to a real account; expect to fix things on the first run. It costs money while it exists.
 
-1. Have a domain certificate in ACM, Bedrock model access, and a private S3 bucket for Terraform state. Check that the embedding model is available in your region.
+1. Have a domain certificate in ACM, a verified SES sender with SMTP credentials stored in Secrets Manager, Bedrock model access, and a private S3 bucket for Terraform state. Check that the embedding model is available in your region.
 2. In `infra/`: `terraform init -backend-config="bucket=<state-bucket>" -backend-config="region=<region>"`, then `terraform apply -var desired_count=0` with the other variables.
 3. Set the repository variables `AWS_REGION` and `AWS_DEPLOY_ROLE`, then run the **Deploy** workflow once. Its last step waits on services with no tasks, which is fine.
 4. `terraform apply -var signup_enabled=true` with the default `desired_count`, point your domain at the load balancer, create your account, then apply again without that variable to close sign-up.

@@ -28,6 +28,10 @@ locals {
     BEDROCK_CHAT_MODEL                = var.bedrock_chat_model
     DB_URL                            = "jdbc:postgresql://${aws_db_instance.main.endpoint}/deploylens?sslmode=require"
     SPRING_PROFILES_ACTIVE            = "aws" # real AWS endpoints, not the local stand-ins
+    BASE_URL                          = "https://${var.domain_name}"
+    MAIL_HOST                         = "email-smtp.${var.region}.amazonaws.com"
+    MAIL_PORT                         = "587"
+    MAIL_FROM                         = var.mail_from
     SIGNUP_ENABLED                    = tostring(var.signup_enabled)
     QUEUE_URL                         = aws_sqs_queue.jobs.url
     DOCUMENT_BUCKET                   = aws_s3_bucket.documents.bucket
@@ -46,6 +50,8 @@ locals {
     } : env => "${var.github_app_secret_arn}:${key}::"
   }
   secrets = merge(local.github_secrets, {
+    MAIL_USERNAME     = "${var.smtp_secret_arn}:username::"
+    MAIL_PASSWORD     = "${var.smtp_secret_arn}:password::"
     DB_OWNER_USER     = "${aws_db_instance.main.master_user_secret[0].secret_arn}:username::"
     DB_OWNER_PASSWORD = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::"
     DB_APP_PASSWORD   = aws_secretsmanager_secret.db_app.arn

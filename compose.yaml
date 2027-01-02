@@ -33,6 +33,11 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
 
+  mail:
+    image: axllent/mailpit:v1.35.2
+    ports:
+      - "127.0.0.1:8025:8025"
+
   app:
     build:
       context: .
@@ -43,6 +48,7 @@ services:
       DB_URL: jdbc:postgresql://db:5432/deploylens
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
       WORKER_ENABLED: "false"
+      MAIL_HOST: mail
       SQS_ENDPOINT: http://queue:9324
       S3_ENDPOINT: http://storage:9090
       QUEUE_URL: http://queue:9324/000000000000/deploylens-jobs

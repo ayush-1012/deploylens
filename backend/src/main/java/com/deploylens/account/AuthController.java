@@ -34,11 +34,13 @@ class AuthController {
 
     private final AccountService accounts;
     private final boolean signupEnabled;
+    private final Recovery recovery;
     private final LoginThrottle throttle;
     private final SecurityContextRepository contexts;
 
     AuthController(AccountService accounts, LoginThrottle throttle, SecurityContextRepository contexts,
-                   @Value("${app.signup.enabled}") boolean signupEnabled) {
+                   @Value("${app.signup.enabled}") boolean signupEnabled, Recovery recovery) {
+        this.recovery = recovery;
         this.signupEnabled = signupEnabled;
         this.accounts = accounts;
         this.throttle = throttle;
@@ -51,7 +53,9 @@ class AuthController {
         if (!signupEnabled) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Sign-up is closed");
         }
-        return startSession(accounts.signUp(body.email(), body.password(), body.organisation()), request, response);
+        var user = accounts.signUp(body.email(), body.password(), body.organisation());
+        recovery.sendVerification(user.userId(), user.email());
+        return startSession(user, request, response);
     }
 
     @PostMapping("/api/auth/login")
@@ -71,7 +75,7 @@ class AuthController {
         return user;
     }
 
-    private CurrentUser startSession(CurrentUser user, HttpServletRequest request, HttpServletResponse response) {
+    CurrentUser startSession(CurrentUser user, HttpServletRequest request, HttpServletResponse response) {
         if (request.getSession(false) != null) {
             request.changeSessionId(); // stops session fixation
         }

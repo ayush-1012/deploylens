@@ -33,13 +33,14 @@ public class AccountService {
         UUID orgId = db.sql("insert into organisations (name) values (?) returning id")
                 .param(organisation.strip()).query(UUID.class).single();
         db.sql("insert into memberships (org_id, user_id, role) values (?, ?, 'OWNER')").params(orgId, userId).update();
-        return new CurrentUser(userId, orgId, normalised, organisation.strip(), "OWNER");
+        return new CurrentUser(userId, orgId, normalised, organisation.strip(), "OWNER", false);
     }
 
     public Optional<CurrentUser> authenticate(String email, String password) {
-        record Row(UUID userId, UUID orgId, String email, String organisation, String role, String hash) {}
+        record Row(UUID userId, UUID orgId, String email, String organisation, String role, boolean verified, String hash) {}
         var row = db.sql("""
-                select u.id as user_id, o.id as org_id, u.email, o.name as organisation, m.role, u.password_hash as hash
+                select u.id as user_id, o.id as org_id, u.email, o.name as organisation, m.role,
+                       u.email_verified_at is not null as verified, u.password_hash as hash
                 from users u
                 join memberships m on m.user_id = u.id
                 join organisations o on o.id = m.org_id
@@ -49,7 +50,7 @@ public class AccountService {
         // Hash even when the user is unknown, so timing does not reveal which emails exist.
         boolean matches = passwords.matches(password, row.map(Row::hash).orElse(dummyHash));
         return row.filter(r -> matches)
-                .map(r -> new CurrentUser(r.userId(), r.orgId(), r.email(), r.organisation(), r.role()));
+                .map(r -> new CurrentUser(r.userId(), r.orgId(), r.email(), r.organisation(), r.role(), r.verified()));
     }
 
     public boolean passwordMatches(UUID userId, String password) {

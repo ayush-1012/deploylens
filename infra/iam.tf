@@ -28,7 +28,7 @@ resource "aws_iam_role_policy" "secrets" {
       Effect = "Allow"
       Action = "secretsmanager:GetSecretValue"
       Resource = compact([aws_secretsmanager_secret.db_app.arn,
-      aws_db_instance.main.master_user_secret[0].secret_arn, var.github_app_secret_arn])
+      aws_db_instance.main.master_user_secret[0].secret_arn, var.smtp_secret_arn, var.github_app_secret_arn])
     }]
   })
 }

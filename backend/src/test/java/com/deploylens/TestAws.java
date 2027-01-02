@@ -26,8 +26,18 @@ class TestAws {
     }
 
     @Bean
-    DynamicPropertyRegistrar awsProperties(GenericContainer<?> queue, GenericContainer<?> storage) {
+    GenericContainer<?> mail() {
+        return new GenericContainer<>("axllent/mailpit:v1.35.2").withExposedPorts(1025, 8025)
+                .waitingFor(Wait.forListeningPort());
+    }
+
+    @Bean
+    DynamicPropertyRegistrar awsProperties(GenericContainer<?> queue, GenericContainer<?> storage,
+                                           GenericContainer<?> mail) {
         return registry -> {
+            registry.add("spring.mail.host", () -> "localhost");
+            registry.add("spring.mail.port", () -> mail.getMappedPort(1025));
+            registry.add("test.mail.api", () -> "http://localhost:" + mail.getMappedPort(8025));
             String sqs = "http://localhost:" + queue.getMappedPort(9324);
             registry.add("app.aws.sqs-endpoint", () -> sqs);
             registry.add("app.queue.url", () -> sqs + "/000000000000/deploylens-jobs");
