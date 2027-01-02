@@ -56,4 +56,17 @@ public class AccountService {
         return passwords.matches(password, db.sql("select password_hash from users where id = ?")
                 .param(userId).query(String.class).single());
     }
+
+    /** Rows cascade from the organisation. Members left with no organisation are removed and signed out. */
+    @Transactional
+    public void deleteOrganisation(UUID orgId) {
+        var members = db.sql("select user_id from memberships where org_id = ?").param(orgId).query(UUID.class).list();
+        db.sql("delete from organisations where id = ?").param(orgId).update();
+        for (UUID member : members) {
+            db.sql("delete from spring_session where principal_name in (select email from users where id = ?)")
+                    .param(member).update();
+            db.sql("delete from users where id = ? and not exists (select 1 from memberships where user_id = ?)")
+                    .params(member, member).update();
+        }
+    }
 }
