@@ -20,6 +20,7 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       DB_URL: jdbc:postgresql://db:5432/deploylens
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     depends_on:
       db:
         condition: service_healthy
