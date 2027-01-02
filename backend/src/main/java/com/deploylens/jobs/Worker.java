@@ -57,7 +57,7 @@ class Worker implements SmartLifecycle {
     private void poll() {
         while (running) {
             try {
-                sqs.receiveMessage(r -> r.queueUrl(url).maxNumberOfMessages(5).waitTimeSeconds(waitSeconds))
+                sqs.receiveMessage(r -> r.queueUrl(url).maxNumberOfMessages(1).waitTimeSeconds(waitSeconds))
                         .messages().forEach(this::process);
             } catch (RuntimeException e) {
                 if (running) {

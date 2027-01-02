@@ -30,7 +30,8 @@ function App() {
   if (user === undefined) return <p className="muted center" role="status">Loading…</p>;
   if (user === null) return <Auth onSignedIn={setUser} />;
 
-  const signOut = () => api('/api/auth/logout', 'POST').then(() => setUser(null));
+  // Logging out discards the CSRF cookie; this request fetches a new one for the next sign-in.
+  const signOut = () => api('/api/auth/logout', 'POST').then(() => api('/api/version')).then(() => setUser(null));
   return (
     <div className="shell">
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>

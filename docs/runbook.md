@@ -19,3 +19,9 @@ Metrics are on the management port (9464), which is never public: `/actuator/met
 
 1. `docker compose stop db`, then `curl -i localhost:8080/readyz` (expect 503) and `curl localhost:8080/livez` (expect 200).
 2. `docker compose start db` and confirm `/readyz` returns 200.
+
+## Dead-letter alarm
+
+A job failed five times. Find why: search the worker's logs for `Job failed`. After fixing the cause, move the
+messages back: SQS console, `deploylens-jobs-dlq`, **Start DLQ redrive**. Handlers are safe to run twice.
+Work whose message was never sent is re-queued automatically, at most three times.

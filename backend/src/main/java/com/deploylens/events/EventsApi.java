@@ -67,8 +67,19 @@ class EventsApi {
         UUID orgId = java.util.Optional.ofNullable(authorization)
                 .filter(a -> a.startsWith("Bearer ")).flatMap(a -> keys.organisationFor(a.substring(7)))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Missing or invalid API key"));
-        String payload = json.writeValueAsString(event);
-        inbox.accept(orgId, "api:" + ApiKeys.sha256(payload), "api", payload);
+        String delivery;
+        String payload;
+        if (event.updatedAt() == null) {
+            // Without a timestamp every call is new, and its order is the order of arrival.
+            var stamped = (tools.jackson.databind.node.ObjectNode) json.valueToTree(event);
+            stamped.put("updatedAt", Instant.now().toString());
+            payload = json.writeValueAsString(stamped);
+            delivery = "api:" + UUID.randomUUID();
+        } else {
+            payload = json.writeValueAsString(event);
+            delivery = "api:" + ApiKeys.sha256(payload);
+        }
+        inbox.accept(orgId, delivery, "api", payload);
         return Map.of("status", "accepted");
     }
 

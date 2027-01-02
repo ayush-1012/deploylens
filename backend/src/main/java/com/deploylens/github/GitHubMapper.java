@@ -123,8 +123,15 @@ class GitHubMapper implements EventMapper {
         if (!github.configured()) {
             return Optional.empty();
         }
-        return tenants.in(orgId, () -> db.sql("select installation_id from repositories where lower(full_name) = lower(?)")
-                .param(fullName).query(Long.class).optional()).map(client::installationToken);
+        var installation = tenants.in(orgId, () -> db.sql(
+                "select installation_id from repositories where lower(full_name) = lower(?)")
+                .param(fullName).query(Long.class).optional());
+        try {
+            return installation.map(client::installationToken);
+        } catch (IllegalStateException e) {
+            log.warn("No diffs for {}: {}", fullName, e.getMessage());
+            return Optional.empty(); // the commits are in the payload and are still recorded
+        }
     }
 
     private String diff(String fullName, String sha, String token) {

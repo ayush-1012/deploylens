@@ -15,6 +15,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,6 +26,10 @@ import software.amazon.awssdk.services.s3.S3Client;
 
 @Service
 public class DocumentService implements JobHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
+    // What the indexer can take in whole; a larger file would be searchable only in part.
+    private static final int MAX_BYTES = 380 * 1024;
 
     public record Document(UUID id, String name, long sizeBytes, String status, Instant createdAt) {}
 
@@ -55,6 +61,9 @@ public class DocumentService implements JobHandler {
                 || !TYPES.contains(name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Upload a text file: " + String.join(", ", TYPES.stream().sorted().toList()));
         }
+        if (content.length > MAX_BYTES) {
+            throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "Files can be up to 380 KB");
+        }
         if (content.length == 0 || !isText(content)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "The file is empty or is not UTF-8 text");
         }
@@ -68,7 +77,12 @@ public class DocumentService implements JobHandler {
                 insert into documents (id, org_id, name, size_bytes, s3_key) values (?, ?, ?, ?, ?)
                 returning id, name, size_bytes, status, created_at""")
                 .params(id, orgId, name, content.length, key).query(Document.class).single());
-        queue.send(new Job(Job.DOCUMENT, orgId, id));
+        try {
+            queue.send(new Job(Job.DOCUMENT, orgId, id));
+        } catch (RuntimeException e) {
+            log.error("Could not queue document {}", id, e); // the sweep picks it up
+            tenants.run(orgId, () -> db.sql("update documents set queued_at = null where id = ?").param(id).update());
+        }
         return document;
     }
 

@@ -1,6 +1,7 @@
 package com.deploylens.search;
 
 import com.deploylens.ai.AiModels;
+import com.deploylens.ai.EmbeddingBudget;
 import com.deploylens.core.Tenants;
 import java.time.Instant;
 import java.util.List;
@@ -57,20 +58,27 @@ public class SearchService {
     private final JdbcClient db;
     private final AiModels models;
     private final double maxDistance;
+    private final EmbeddingBudget budget;
 
-    SearchService(Tenants tenants, JdbcClient db, AiModels models,
+    SearchService(Tenants tenants, JdbcClient db, AiModels models, EmbeddingBudget budget,
                   @Value("${app.search.max-distance}") double maxDistance) {
         this.tenants = tenants;
         this.db = db;
         this.models = models;
         this.maxDistance = maxDistance;
+        this.budget = budget;
     }
 
     public List<Hit> search(UUID orgId, String query, int limit) {
+        budget.spend(orgId, 1);
         String vector = Indexer.vector(models.embed(query));
-        return tenants.in(orgId, () -> db.sql(SQL)
-                .param("vector", vector).param("query", query).param("maxDistance", maxDistance)
-                .param("limit", Math.clamp(limit, 1, 50))
-                .query(Hit.class).list());
+        return tenants.in(orgId, () -> {
+            // The index spans all organisations; keep scanning until enough of this one's rows are found.
+            db.sql("set local hnsw.iterative_scan = 'relaxed_order'").update();
+            return db.sql(SQL)
+                    .param("vector", vector).param("query", query).param("maxDistance", maxDistance)
+                    .param("limit", Math.clamp(limit, 1, 50))
+                    .query(Hit.class).list();
+        });
     }
 }

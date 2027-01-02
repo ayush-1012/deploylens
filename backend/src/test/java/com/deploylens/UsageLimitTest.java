@@ -6,8 +6,17 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
 
-@TestPropertySource(properties = "app.limits.investigations-per-day=2")
+@TestPropertySource(properties = {"app.limits.investigations-per-day=2", "app.limits.embeddings-per-day=3"})
 class UsageLimitTest extends IntegrationTest {
+
+    @Test
+    void searchesStopAtTheEmbeddingAllowance() {
+        var client = Client.signedUp(port, "embed@usage.test", "Embed");
+        for (int i = 0; i < 3; i++) {
+            assertThat(client.get("/api/search?q=anything").statusCode()).isEqualTo(200);
+        }
+        assertThat(client.get("/api/search?q=anything").statusCode()).isEqualTo(429);
+    }
 
     @Test
     void investigationsStopAtTheDailyLimit() {

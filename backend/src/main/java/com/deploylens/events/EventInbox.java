@@ -41,6 +41,8 @@ public class EventInbox {
         } catch (RuntimeException e) {
             // It is stored; the worker's sweep will queue it again.
             log.error("Could not queue event {}", pending, e);
+            tenants.run(orgId, () -> db.sql("update inbound_events set queued_at = null where id = ?")
+                    .param(pending).update());
         }
     }
 }

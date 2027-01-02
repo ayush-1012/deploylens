@@ -35,7 +35,8 @@ public class RecordStore {
                     service = excluded.service, environment = excluded.environment, status = excluded.status,
                     title = excluded.title,
                     body = case when excluded.body = '' then records.body else excluded.body end,
-                    url = excluded.url, ref = excluded.ref, updated_at = excluded.updated_at
+                    url = excluded.url, ref = excluded.ref, occurred_at = excluded.occurred_at,
+                    updated_at = excluded.updated_at
                 where records.updated_at <= excluded.updated_at
                 returning id""")
                 .params(orgId, r.kind(), r.source(), r.externalId(), r.service(), r.environment(), r.status(),
@@ -45,7 +46,8 @@ public class RecordStore {
     }
 
     public List<Stored> latest(String kind, int limit) {
-        return db.sql("select " + COLUMNS + " from records where (cast(? as text) is null or kind = ?)"
+        // Lists do not show bodies, and they can be large.
+        return db.sql("select " + COLUMNS.replace("body", "'' as body") + " from records where (cast(? as text) is null or kind = ?)"
                         + " order by occurred_at desc limit ?")
                 .params(kind, kind, Math.clamp(limit, 1, 200)).query(Stored.class).list();
     }

@@ -31,7 +31,8 @@ class GitHubConnectTest extends IntegrationTest {
             var answers = Map.of(
                     "/login/oauth/access_token", "{\"access_token\":\"user-token\"}",
                     "/user/installations", "{\"installations\":[{\"id\":501}]}",
-                    "/user/installations/501/repositories", "{\"repositories\":[{\"full_name\":\"octo/billing\"}]}",
+                    "/user/installations/501/repositories", "{\"repositories\":[{\"full_name\":\"octo/billing\",\"permissions\":{\"admin\":true}},"
+                            + "{\"full_name\":\"acme/read-only\",\"permissions\":{\"admin\":false}}]}",
                     "/app/installations/501/access_tokens", "{\"token\":\"installation-token\"}",
                     "/repos/octo/billing/commits", """
                             [{"sha":"abc123","html_url":"https://github.com/octo/billing/commit/abc123",
@@ -102,9 +103,9 @@ class GitHubConnectTest extends IntegrationTest {
         assertThat(client.get("/api/github/callback?installation_id=501&code=c&state=" + state).statusCode())
                 .isEqualTo(302);
 
-        assertThat(client.get("/api/repositories").body()).contains("octo/billing");
+        assertThat(client.get("/api/repositories").body()).contains("octo/billing").doesNotContain("acme/read-only");
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
-                assertThat(client.get("/api/records").body())
+                assertThat(client.get("/api/search?q=payment+timeout").body())
                         .contains("Lower the payment timeout").contains("+timeout: 3"));
     }
 }

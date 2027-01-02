@@ -213,7 +213,7 @@ export function Documents() {
     <>
       <h1>Documents</h1>
       <form className="card stack" onSubmit={upload.onSubmit}>
-        <label>Runbook, postmortem or config (text, up to 5 MB)
+        <label>Runbook, postmortem or config (text, up to 380 KB)
           <input name="file" type="file" required accept=".md,.markdown,.txt,.log,.json,.yaml,.yml" />
         </label>
         <Problem message={upload.error} />
@@ -275,6 +275,7 @@ export function Settings({ user, onDeleted }: { user: User; onDeleted: () => voi
           )}
         </State>
         {repos.data && !repos.data.githubConfigured && <p className="muted">The GitHub App is not configured on this server yet.</p>}
+        <p className="muted">Only repositories you administer, and that no other organisation has connected, are added.</p>
         {owner && repos.data?.githubConfigured && (
           <form onSubmit={connect.onSubmit}><button disabled={connect.busy}>Connect GitHub</button><Problem message={connect.error} /></form>
         )}

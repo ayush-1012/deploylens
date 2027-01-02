@@ -117,6 +117,60 @@ class IngestionTest extends IntegrationTest {
     }
 
     @Test
+    void withoutATimestampARepeatedStateIsNotMistakenForADuplicate() {
+        var client = Client.signedUp(port, "flap@ingest.test", "Flap");
+        String key = apiKey(client);
+        for (String status : new String[] {"firing", "resolved", "firing"}) {
+            var api = new Client(port);
+            var body = Map.of("type", "incident", "externalId", "F-1", "service", "checkout", "status", status,
+                    "title", "Flapping", "occurredAt", "2027-01-01T10:00:00Z");
+            assertThat(api.send(api.request("/api/v1/events").header("Authorization", "Bearer " + key)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(Client.JSON.writeValueAsString(body)))).statusCode())
+                    .isEqualTo(202);
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(
+                    json(client.get("/api/records")).path(0).path("status").asString("")).isEqualTo(status));
+        }
+    }
+
+    @Test
+    void aMergeMovesThePullRequestToTheMergeTime() {
+        var client = Client.signedUp(port, "merge@ingest.test", "Merge");
+        UUID org = UUID.fromString(json(client.get("/api/me")).path("orgId").asString());
+        tenants.run(org, () -> db.sql(
+                "insert into repositories (org_id, installation_id, full_name) values (?, 77, 'merge/shop')")
+                .param(org).update());
+        webhook("m1", "pull_request", pullRequest("merge/shop", "Change", "2027-01-01T08:00:00Z"), "test-webhook-secret");
+        awaitTitle(client, "Change");
+        String merged = pullRequest("merge/shop", "Change", "2027-01-09T08:00:00Z")
+                .replace("\"state\":\"open\"", "\"state\":\"closed\",\"merged_at\":\"2027-01-09T08:00:00Z\"");
+        webhook("m2", "pull_request", merged, "test-webhook-secret");
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(
+                json(client.get("/api/records")).path(0).path("occurredAt").asString()).startsWith("2027-01-09"));
+    }
+
+    @Test
+    void oversizedBodiesAreRefused() {
+        assertThat(webhook("big", "push", "x".repeat(3 * 1024 * 1024), "test-webhook-secret").statusCode())
+                .isEqualTo(413);
+        var api = new Client(port);
+        assertThat(api.send(api.request("/api/v1/events").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("x".repeat(400 * 1024)))).statusCode()).isEqualTo(413);
+    }
+
+    @Test
+    void lostMessagesAreRequeuedOnceNotOnEverySweep() {
+        var client = Client.signedUp(port, "sweep@ingest.test", "Sweep");
+        UUID org = UUID.fromString(json(client.get("/api/me")).path("orgId").asString());
+        tenants.run(org, () -> db.sql("""
+                insert into inbound_events (org_id, delivery_id, type, payload, received_at, queued_at)
+                values (?, 'lost', 'unknown', '{}', now() - interval '10 minutes', null)""").param(org).update());
+        String sweep = "select count(*) from stale_jobs() where org_id = '" + org + "'";
+        assertThat(db.sql(sweep).query(Integer.class).single()).isEqualTo(1);
+        assertThat(db.sql(sweep).query(Integer.class).single()).isZero();
+    }
+
+    @Test
     void aJobThatKeepsFailingEndsInTheDeadLetterQueue() {
         sqs.sendMessage(m -> m.queueUrl(queueUrl).messageBody("not a job"));
         await().atMost(Duration.ofSeconds(30)).until(() -> !sqs.receiveMessage(

@@ -1,6 +1,7 @@
 package com.deploylens.search;
 
 import com.deploylens.ai.AiModels;
+import com.deploylens.ai.EmbeddingBudget;
 import com.deploylens.core.Tenants;
 import com.deploylens.events.RecordListener;
 import com.deploylens.events.RecordStore;
@@ -21,12 +22,14 @@ public class Indexer implements RecordListener {
     private final JdbcClient db;
     private final AiModels models;
     private final RecordStore records;
+    private final EmbeddingBudget budget;
 
-    Indexer(Tenants tenants, JdbcClient db, AiModels models, RecordStore records) {
+    Indexer(Tenants tenants, JdbcClient db, AiModels models, RecordStore records, EmbeddingBudget budget) {
         this.tenants = tenants;
         this.db = db;
         this.models = models;
         this.records = records;
+        this.budget = budget;
     }
 
     @Override
@@ -47,6 +50,7 @@ public class Indexer implements RecordListener {
     // table and column are constants from this class, never input.
     private void replace(UUID orgId, String table, String column, UUID sourceId, List<String> chunks) {
         // Embedding is a network call, so it happens before the transaction.
+        budget.spend(orgId, chunks.size());
         List<String> vectors = chunks.stream().map(c -> vector(models.embed(c))).toList();
         tenants.run(orgId, () -> {
             // The lock serialises two workers indexing the same source.

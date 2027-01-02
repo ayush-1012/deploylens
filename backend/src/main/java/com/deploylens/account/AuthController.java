@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,10 +33,13 @@ class AuthController {
     record Login(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 72) String password) {}
 
     private final AccountService accounts;
+    private final boolean signupEnabled;
     private final LoginThrottle throttle;
     private final SecurityContextRepository contexts;
 
-    AuthController(AccountService accounts, LoginThrottle throttle, SecurityContextRepository contexts) {
+    AuthController(AccountService accounts, LoginThrottle throttle, SecurityContextRepository contexts,
+                   @Value("${app.signup.enabled}") boolean signupEnabled) {
+        this.signupEnabled = signupEnabled;
         this.accounts = accounts;
         this.throttle = throttle;
         this.contexts = contexts;
@@ -44,6 +48,9 @@ class AuthController {
     @PostMapping("/api/auth/signup")
     @ResponseStatus(HttpStatus.CREATED)
     CurrentUser signUp(@Valid @RequestBody SignUp body, HttpServletRequest request, HttpServletResponse response) {
+        if (!signupEnabled) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Sign-up is closed");
+        }
         return startSession(accounts.signUp(body.email(), body.password(), body.organisation()), request, response);
     }
 

@@ -27,8 +27,8 @@ locals {
     AI_PROVIDER                       = "bedrock"
     BEDROCK_CHAT_MODEL                = var.bedrock_chat_model
     DB_URL                            = "jdbc:postgresql://${aws_db_instance.main.endpoint}/deploylens?sslmode=require"
-    SQS_ENDPOINT                      = "" # empty means the real service
-    S3_ENDPOINT                       = ""
+    SPRING_PROFILES_ACTIVE            = "aws" # real AWS endpoints, not the local stand-ins
+    SIGNUP_ENABLED                    = tostring(var.signup_enabled)
     QUEUE_URL                         = aws_sqs_queue.jobs.url
     DOCUMENT_BUCKET                   = aws_s3_bucket.documents.bucket
     COOKIE_SECURE                     = "true"

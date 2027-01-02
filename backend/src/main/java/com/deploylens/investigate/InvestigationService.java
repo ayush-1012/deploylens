@@ -65,8 +65,10 @@ public class InvestigationService {
                         .filter(r -> r.kind().equals("incident"))
                         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No such incident"));
         UUID id = reserve(orgId, question);
+        boolean billed = false;
         try {
             List<Evidence> evidence = gather(orgId, question, incident);
+            billed = !evidence.isEmpty();
             var completion = evidence.isEmpty() ? new AiModels.Completion("", 0, 0)
                     : models.answer(question, evidence.stream().map(e -> e.title() + "\n" + e.excerpt()).toList());
             List<Claim> claims = claims(completion.text(), evidence.size());
@@ -77,7 +79,10 @@ public class InvestigationService {
                     .update());
             return new Investigation(id, question, answer, Instant.now());
         } catch (RuntimeException e) {
-            tenants.run(orgId, () -> db.sql("delete from investigations where id = ?").param(id).update());
+            // A failed model call may still be charged, so it keeps counting against the limit.
+            if (!billed) {
+                tenants.run(orgId, () -> db.sql("delete from investigations where id = ?").param(id).update());
+            }
             throw e;
         }
     }

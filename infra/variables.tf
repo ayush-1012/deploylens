@@ -47,3 +47,8 @@ variable "keep_data_on_destroy" {
   default     = false
   description = "True for real users: database protection and a final snapshot."
 }
+variable "signup_enabled" {
+  type        = bool
+  default     = false
+  description = "Open sign-up lets anyone spend your Bedrock budget. Turn on to create your account, then off."
+}

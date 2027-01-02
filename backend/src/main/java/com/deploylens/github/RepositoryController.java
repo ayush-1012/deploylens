@@ -85,14 +85,21 @@ class RepositoryController {
         if (!theirs) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You do not have access to that installation");
         }
-        // Only repositories this user can see, not everything the installation covers.
+        // Only repositories this user administers: being able to read one does not make it theirs.
         for (JsonNode repository : client.get(
                 "/user/installations/" + installationId + "/repositories?per_page=100", userToken).path("repositories")) {
+            if (!repository.path("permissions").path("admin").asBoolean(false)) {
+                continue;
+            }
+            String name = repository.path("full_name").asString("");
             tenants.in(user.orgId(), () -> db.sql("""
                     insert into repositories (org_id, installation_id, full_name) values (?, ?, ?)
                     on conflict do nothing returning id""")
-                    .params(user.orgId(), installationId, repository.path("full_name").asString(""))
-                    .query(UUID.class).optional())
+                    .params(user.orgId(), installationId, name)
+                    .query(UUID.class).optional()
+                    // Already ours: connecting again repeats a backfill that may have been lost.
+                    .or(() -> db.sql("select id from repositories where lower(full_name) = lower(?)")
+                            .param(name).query(UUID.class).optional()))
                     .ifPresent(id -> queue.send(new Job(Job.BACKFILL, user.orgId(), id)));
         }
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/#/settings")).build();

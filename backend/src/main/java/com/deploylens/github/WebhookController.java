@@ -3,6 +3,8 @@ package com.deploylens.github;
 import com.deploylens.core.ApiException;
 import com.deploylens.core.Tenants;
 import com.deploylens.events.EventInbox;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -15,7 +17,6 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,7 +48,9 @@ class WebhookController {
     Map<String, String> receive(@RequestHeader(value = "X-Hub-Signature-256", defaultValue = "") String signature,
                                 @RequestHeader(value = "X-GitHub-Event", defaultValue = "") String event,
                                 @RequestHeader(value = "X-GitHub-Delivery", defaultValue = "") String delivery,
-                                @RequestBody byte[] body) {
+                                HttpServletRequest request) throws IOException {
+        // Reads no more than the limit, however much is sent.
+        byte[] body = request.getInputStream().readNBytes(MAX_PAYLOAD + 1);
         if (body.length > MAX_PAYLOAD) {
             throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "Payload too large");
         }

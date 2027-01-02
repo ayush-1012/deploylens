@@ -47,5 +47,5 @@ Not yet applied to a real account; expect to fix things on the first run. It cos
 1. Have a domain certificate in ACM, Bedrock model access, and a private S3 bucket for Terraform state. Check that the embedding model is available in your region.
 2. In `infra/`: `terraform init -backend-config="bucket=<state-bucket>" -backend-config="region=<region>"`, then `terraform apply -var desired_count=0` with the other variables.
 3. Set the repository variables `AWS_REGION` and `AWS_DEPLOY_ROLE`, then run the **Deploy** workflow once. Its last step waits on services with no tasks, which is fine.
-4. `terraform apply` again with the default `desired_count`, and point your domain at the load balancer.
+4. `terraform apply -var signup_enabled=true` with the default `desired_count`, point your domain at the load balancer, create your account, then apply again without that variable to close sign-up.
 5. To stop paying: `terraform destroy`.

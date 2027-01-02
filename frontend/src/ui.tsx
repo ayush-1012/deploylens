@@ -9,7 +9,8 @@ export function useData<T>(load: () => Promise<T>, deps: unknown[] = [], everyMs
   useEffect(() => {
     reload();
     if (!everyMs) return;
-    const timer = setInterval(reload, everyMs);
+    // A hidden tab does not poll.
+    const timer = setInterval(() => document.visibilityState === 'visible' && reload(), everyMs);
     return () => clearInterval(timer);
   }, [reload, everyMs]);
   return { data, error, reload };
