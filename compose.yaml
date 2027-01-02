@@ -14,6 +14,24 @@ services:
       interval: 2s
       retries: 30
 
+  queue:
+    image: softwaremill/elasticmq-native:1.7.1
+    volumes:
+      - ./local/elasticmq.conf:/opt/elasticmq.conf:ro
+    ports:
+      - "127.0.0.1:9324:9324"
+
+  storage:
+    image: adobe/s3mock:5.2.3
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: deploylens
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    volumes:
+      - storage-data:/data
+    ports:
+      - "127.0.0.1:9090:9090"
+
   app:
     build: ./backend
     ports:
@@ -21,9 +39,43 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/deploylens
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      WORKER_ENABLED: "false"
+      SQS_ENDPOINT: http://queue:9324
+      S3_ENDPOINT: http://storage:9090
+      QUEUE_URL: http://queue:9324/000000000000/deploylens-jobs
+      GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-local-webhook-secret}
     depends_on:
       db:
         condition: service_healthy
+      queue:
+        condition: service_started
+      storage:
+        condition: service_started
+
+  # The same image, started in worker mode.
+  worker:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/deploylens
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      WORKER_ENABLED: "true"
+      SQS_ENDPOINT: http://queue:9324
+      S3_ENDPOINT: http://storage:9090
+      QUEUE_URL: http://queue:9324/000000000000/deploylens-jobs
+      GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    depends_on:
+      app:
+        condition: service_started
 
 volumes:
   db-data:
+  storage-data:

@@ -13,7 +13,7 @@
 | `GET /livez` | The process is running | Restart the task |
 | `GET /readyz` | It can reach the database | Check the database; do not restart the app |
 
-Metrics are on the management port (9090), which is never public: `/actuator/metrics`.
+Metrics are on the management port (9464), which is never public: `/actuator/metrics`.
 
 ## Drill
 
