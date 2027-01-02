@@ -17,4 +17,4 @@ jobs:
           cache: maven
       - run: ./mvnw -B verify
         working-directory: backend
-      - run: docker build --build-arg APP_VERSION=${{ github.sha }} -t deploylens ./backend
+      - run: docker build -f backend/Dockerfile --build-arg APP_VERSION=${{ github.sha }} -t deploylens .
