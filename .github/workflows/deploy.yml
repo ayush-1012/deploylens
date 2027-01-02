@@ -1,0 +1,32 @@
+name: Deploy
+
+# Run by hand. Set the repository variables AWS_REGION and AWS_DEPLOY_ROLE (a Terraform output).
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - run: |
+          image="${{ steps.ecr.outputs.registry }}/deploylens"
+          docker build -f backend/Dockerfile --build-arg APP_VERSION=${{ github.sha }} -t "$image:latest" -t "$image:${{ github.sha }}" .
+          docker push --all-tags "$image"
+      - run: |
+          for service in web worker; do
+            aws ecs update-service --cluster deploylens --service "$service" --force-new-deployment >/dev/null
+          done
+          aws ecs wait services-stable --cluster deploylens --services web worker
